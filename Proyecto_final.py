@@ -17,7 +17,15 @@ ESTADOS = {
 }
 
 
+def graficos():{
+
+}
+# aqui va todo lo relacionado con los graficos
+
+
 vehiculos = []
+
+
 
 
 def cargar_datos():
@@ -40,7 +48,6 @@ def cargar_datos():
             calcular_valores(vehiculo)
             vehiculos.append(vehiculo)
 
-
 def guardar_datos():
     
     with open(ARCHIVO, "w", encoding="utf-8-sig", newline="") as archivo:
@@ -56,8 +63,6 @@ def guardar_datos():
                 "peaje_3": v["pasos"][3],
                 "estado": v["estado"],
             })
-
-
 
 def calcular_valores(vehiculo):
     valores = {}
@@ -109,7 +114,6 @@ def mostrar_vehiculo(v):
     print("  " + "-" * 52)
     print(f"  {'TOTAL':<8}{'':>12}{v['total_pasos']:>8}{formato_pesos(v['total_valor']):>16}")
 
-
 def ver_resumen():
     print("\n  ░░░░░░░░ RESUMEN GENERAL ░░░░░░░░")
 
@@ -149,7 +153,6 @@ def ver_resumen():
             if v["total_valor"] > mayor["total_valor"]:
                 mayor = v
         print(f"  Mayor pagador: {mayor['vehiculo']} ({formato_pesos(mayor['total_valor'])})")
-
 
 def consultar_placa():
     placa = input("\nIngrese la placa del vehículo (ej. N-0001): ").strip().upper()
@@ -211,8 +214,8 @@ while True:
     print("2 Consultar por Placa")
     print("3 Listar Vehiculos")
     print("4 Registrar Paso por Peaje")
-    print("5 Salir")
-
+    print("5 Generar graficos")
+    print("6 Salir")
     opcion = input("\nSeleccione una opción: ")
 
     if opcion == "1":
@@ -224,6 +227,8 @@ while True:
     elif opcion == "4":
         registrar_paso()
     elif opcion == "5":
+        graficos()
+    elif opcion == "6":
         print("Vuelva Pronto!")
         break
     else:
