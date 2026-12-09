@@ -1,9 +1,6 @@
-from collections import Counter
-from typing import Counter
 import csv
-from zipfile import Path
+import statistics
 import matplotlib.pyplot as plt
-
 
 ARCHIVO = r"registro_peajes.csv"
 
@@ -13,6 +10,8 @@ TARIFAS = {
     3: 21900,
 }
 
+# Estados validos de la flota
+ESTADOS_PERMITIDOS = ("Activo", "En ruta", "Detenido", "Inactivo")
 
 ESTADOS = {
     "1": "Activo",
@@ -21,88 +20,91 @@ ESTADOS = {
     "4": "Inactivo",
 }
 
-
-def graficos():
-    with open(ARCHIVO, "r", encoding="utf-8-sig", newline="") as archivo:
-        lector = csv.DictReader(archivo, delimiter=";")
-        vehiculos_grafico = []
-        cantidades = []
-
-        for fila in lector:
-            vehiculos_grafico.append(fila["vehiculo"])
-            cantidades.append(
-                sum(int(fila[f"peaje_{peaje}"]) for peaje in TARIFAS)
-            )
-
-    if not vehiculos_grafico:
-        print("No hay datos para generar el gráfico.")
-        return
-
-    total = sum(cantidades)
-    porcentajes = [
-        (cantidad / total * 100) if total else 0 for cantidad in cantidades
-    ]
-
-    plt.figure(figsize=(10, 6))
-    barras = plt.bar(
-        vehiculos_grafico,
-        cantidades,
-        color="seagreen",
-        edgecolor="black",
-        linewidth=1,
-    )
-
-    for barra, cantidad, porcentaje in zip(barras, cantidades, porcentajes):
-        plt.text(
-            barra.get_x() + barra.get_width() / 2,
-            barra.get_height() + 0.3,
-            f"{cantidad} pasos\n({porcentaje:.1f}%)",
-            ha="center",
-            fontsize=11,
-            fontweight="bold",
-        )
-
-    plt.title("Distribución de pasos por vehículo", fontsize=16, fontweight="bold", pad=18)
-    plt.xlabel("Vehículo", fontsize=12)
-    plt.ylabel("Cantidad de pasos", fontsize=12)
-    plt.ylim(0, max(cantidades) + 5)
-    plt.grid(axis="y", linestyle="--", alpha=0.4)
-    plt.gca().spines["top"].set_visible(False)
-    plt.gca().spines["right"].set_visible(False)
-    plt.tight_layout()
-    plt.show()
-
-
-
 vehiculos = []
+categorias_unicas = set()
 
 
+def a_placa(texto):
+    limpio = texto.strip().upper()
+    if "-" not in limpio and len(limpio) > 1:
+        return f"{limpio[0]}-{limpio[1:]}"
+    return limpio
+
+
+def nombre_estado(codigo):
+    return ESTADOS.get(str(codigo).strip(), "Desconocido")
+
+
+def calcular_valores(v):
+    valores = {}
+    total_pasos = 0
+    total_valor = 0
+
+    for peaje in (1, 2, 3):
+        cant = v["pasos"][peaje]
+        val = cant * TARIFAS[peaje]
+        valores[peaje] = val
+        total_pasos += cant
+        total_valor += val
+
+    v["valores"] = valores
+    v["total_pasos"] = total_pasos
+    v["total_valor"] = total_valor
 
 
 def cargar_datos():
     vehiculos.clear()
+    categorias_unicas.clear()
+
     with open(ARCHIVO, "r", encoding="utf-8-sig") as archivo:
         lector = csv.DictReader(archivo, delimiter=";")
 
         for envio in lector:
-            
             pasos = {
                 1: int(envio["peaje_1"]),
                 2: int(envio["peaje_2"]),
                 3: int(envio["peaje_3"]),
             }
+
+            categoria = envio["categoria"].strip().capitalize()
+            prioridad = envio["prioridad"].strip().title()
+            estado_cod = envio["estado"].strip()
+
+            nombre_est = nombre_estado(estado_cod)
+            if nombre_est not in ESTADOS_PERMITIDOS:
+                print(f"Advertencia: estado no valido en {envio['vehiculo']}")
+
+            horas_ruta = float(envio["horas_ruta"])
+            seguimiento = envio["requiere_seguimiento"].strip().lower() == "si"
+
+            categorias_unicas.add(categoria)
+
             vehiculo = {
-                "vehiculo": a_placa(envio["vehiculo"]),   # placa N-0001 ... N-0020
+                "vehiculo": a_placa(envio["vehiculo"]),
                 "pasos": pasos,
-                "estado": envio["estado"].strip(),
+                "estado": estado_cod,
+                "categoria": categoria,
+                "prioridad": prioridad,
+                "horas_ruta": horas_ruta,
+                "requiere_seguimiento": seguimiento,
             }
             calcular_valores(vehiculo)
             vehiculos.append(vehiculo)
 
+
 def guardar_datos():
-    
     with open(ARCHIVO, "w", encoding="utf-8-sig", newline="") as archivo:
-        campos = ["vehiculo", "peaje_1", "peaje_2", "peaje_3", "estado"]
+        campos = [
+            "vehiculo",
+            "peaje_1",
+            "peaje_2",
+            "peaje_3",
+            "estado",
+            "categoria",
+            "prioridad",
+            "horas_ruta",
+            "requiere_seguimiento",
+        ]
         escritor = csv.DictWriter(archivo, fieldnames=campos, delimiter=";")
         escritor.writeheader()
 
@@ -113,174 +115,212 @@ def guardar_datos():
                 "peaje_2": v["pasos"][2],
                 "peaje_3": v["pasos"][3],
                 "estado": v["estado"],
+                "categoria": v["categoria"],
+                "prioridad": v["prioridad"],
+                "horas_ruta": v["horas_ruta"],
+                "requiere_seguimiento": "Si" if v["requiere_seguimiento"] else "No",
             })
 
-def calcular_valores(vehiculo):
-    valores = {}
-    total_pasos = 0
-    total_valor = 0
-
-    for peaje, tarifa in TARIFAS.items():
-        cantidad = vehiculo["pasos"][peaje]
-        valores[peaje] = cantidad * tarifa
-        total_pasos += cantidad
-        total_valor += valores[peaje]
-
-    vehiculo["valores"] = valores
-    vehiculo["total_pasos"] = total_pasos
-    vehiculo["total_valor"] = total_valor
-
-def a_placa(identificador):
-    numero = "".join(c for c in identificador if c.isdigit())
-    return f"N-{int(numero):04d}"
-
-def normalizar_placa(texto):
-    return texto.strip().upper().replace("-", "").replace(" ", "")
-
-def formato_pesos(valor):
-    return "$" + f"{valor:,}".replace(",", ".")
-
-def nombre_estado(codigo):
-    return ESTADOS.get(codigo, f"Desconocido ({codigo})")
-
-def buscar_vehiculo(placa):
-    buscada = normalizar_placa(placa)
-    for v in vehiculos:
-        if normalizar_placa(v["vehiculo"]) == buscada:
-            return v
-    return None
 
 def mostrar_vehiculo(v):
-    print(f"\n  Placa    : {v['vehiculo']}")
-    print(f"  Estado   : {nombre_estado(v['estado'])}")
-    print("  " + "-" * 52)
-    print(f"  {'Peaje':<8}{'Tarifa':>12}{'Pasos':>8}{'Valor':>16}")
-
-    for peaje, tarifa in TARIFAS.items():
+    print("\n--- INFORMACION DEL VEHICULO ---")
+    print("Placa / Codigo :", v["vehiculo"])
+    print("Categoria      :", v["categoria"])
+    print("Prioridad      :", v["prioridad"])
+    print("Horas en ruta  :", f"{v['horas_ruta']:.1f} h")
+    print("Seguimiento    :", "Si" if v["requiere_seguimiento"] else "No")
+    print("Estado actual  :", nombre_estado(v["estado"]))
+    print("-" * 35)
+    for peaje in (1, 2, 3):
         print(
-            f"  {peaje:<8}{formato_pesos(tarifa):>12}"
-            f"{v['pasos'][peaje]:>8}{formato_pesos(v['valores'][peaje]):>16}"
+            f"Peaje {peaje} | Pasos: {v['pasos'][peaje]:>3} | "
+            f"Tarifa: ${TARIFAS[peaje]:>7,} | Valor: ${v['valores'][peaje]:>10,}"
         )
+    print("-" * 35)
+    print("Total pasos    :", v["total_pasos"])
+    print("Total a pagar  :", f"${v['total_valor']:,}")
 
-    print("  " + "-" * 52)
-    print(f"  {'TOTAL':<8}{'':>12}{v['total_pasos']:>8}{formato_pesos(v['total_valor']):>16}")
 
-def ver_resumen():
-    print("\n  ░░░░░░░░ RESUMEN GENERAL ░░░░░░░░")
-
-    total_vehiculos = len(vehiculos)
-    pasos_por_peaje = {peaje: 0 for peaje in TARIFAS}
-    recaudo_por_peaje = {peaje: 0 for peaje in TARIFAS}
-    vehiculos_por_estado = {codigo: 0 for codigo in ESTADOS}
-    recaudo_total = 0
-
-    
+def buscar_vehiculo():
+    placa = a_placa(input("\nIngrese placa o codigo (ej. N-0001): "))
     for v in vehiculos:
-        for peaje in TARIFAS:
-            pasos_por_peaje[peaje] += v["pasos"][peaje]
-            recaudo_por_peaje[peaje] += v["valores"][peaje]
-        recaudo_total += v["total_valor"]
-        vehiculos_por_estado[v["estado"]] = vehiculos_por_estado.get(v["estado"], 0) + 1
+        if v["vehiculo"] == placa:
+            mostrar_vehiculo(v)
+            return
+    print("Vehiculo no encontrado.")
 
-    print(f"\n  Vehículos registrados: {total_vehiculos}")
-
-    print("\n  Por peaje:")
-    for peaje, tarifa in TARIFAS.items():
-        print(
-            f"    Peaje {peaje} ({formato_pesos(tarifa)}): "
-            f"{pasos_por_peaje[peaje]} pasos -> {formato_pesos(recaudo_por_peaje[peaje])}"
-        )
-
-    print("\n  Por estado:")
-    for codigo, cantidad in vehiculos_por_estado.items():
-        print(f"    {nombre_estado(codigo)}: {cantidad} vehículo(s)")
-
-    print(f"\n  RECAUDO TOTAL: {formato_pesos(recaudo_total)}")
-
-    
-    if vehiculos:
-        mayor = vehiculos[0]
-        for v in vehiculos:
-            if v["total_valor"] > mayor["total_valor"]:
-                mayor = v
-        print(f"  Mayor pagador: {mayor['vehiculo']} ({formato_pesos(mayor['total_valor'])})")
-
-def consultar_placa():
-    placa = input("\nIngrese la placa del vehículo (ej. N-0001): ").strip().upper()
-    v = buscar_vehiculo(placa)
-
-    if v is None:
-        print(f"No se encontró ningún vehículo con la placa '{placa}'.")
-    else:
-        mostrar_vehiculo(v)
-
-def listar_vehiculos():
-    print("\n  ░░░░░░░░ LISTADO DE VEHÍCULOS ░░░░░░░░")
-    print(f"  {'Placa':<10}{'P1':>5}{'P2':>5}{'P3':>5}{'Pasos':>7}{'Total':>14}  Estado")
-    print("  " + "-" * 60)
-
-    for v in vehiculos:
-        print(
-            f"  {v['vehiculo']:<10}{v['pasos'][1]:>5}{v['pasos'][2]:>5}{v['pasos'][3]:>5}"
-            f"{v['total_pasos']:>7}{formato_pesos(v['total_valor']):>14}  {nombre_estado(v['estado'])}"
-        )
 
 def registrar_paso():
-    placa = input("\nIngrese la placa del vehículo (ej. N-0001): ").strip().upper()
-    v = buscar_vehiculo(placa)
-
-    if v is None:
-        print(f"No se encontró ningún vehículo con la placa '{placa}'.")
-        return
-
-    print("Peajes disponibles:")
-    for peaje, tarifa in TARIFAS.items():
-        print(f"  {peaje} -> {formato_pesos(tarifa)}")
-
-    try:
-        peaje = int(input("Número de peaje: "))
-    except ValueError:
-        print("Debe ingresar un número.")
-        return
-
-    if peaje not in TARIFAS:
-        print("Peaje no válido.")
-        return
-
-    v["pasos"][peaje] += 1          # contador del peaje
-    calcular_valores(v)             # recalcula valores y totales
-    guardar_datos()
-
-    print(f"Paso registrado: {v['vehiculo']} por el peaje {peaje} ({formato_pesos(TARIFAS[peaje])}).")
-    print(f"Pasos por este peaje: {v['pasos'][peaje]} | Total del vehículo: {formato_pesos(v['total_valor'])}")
+    placa = a_placa(input("\nIngrese placa del vehiculo (ej. N-0001): "))
+    for v in vehiculos:
+        if v["vehiculo"] == placa:
+            try:
+                peaje = int(input("Numero de peaje (1, 2 o 3): "))
+                cantidad = int(input("Cantidad de pasos a sumar: "))
+                if peaje in (1, 2, 3) and cantidad > 0:
+                    v["pasos"][peaje] += cantidad
+                    calcular_valores(v)
+                    guardar_datos()
+                    print("Paso registrado y guardado correctamente.")
+                    mostrar_vehiculo(v)
+                else:
+                    print("Peaje o cantidad no validos.")
+            except ValueError:
+                print("Debe ingresar valores numericos.")
+            return
+    print("Vehiculo no encontrado.")
 
 
-#  OPCIONES 
-cargar_datos()
+def listar_seguimiento():
+    print("\n--- VEHICULOS QUE REQUIEREN SEGUIMIENTO (ACTIVOS) ---")
+    encontrados = 0
 
-while True:
-    print("\n  ░░░░░░░░ SISTEMA DE REGISTRO DE PEAJES ░░░░░░░░ ")
+    for v in vehiculos:
+        estado_texto = nombre_estado(v["estado"])
+        if v["requiere_seguimiento"] and estado_texto != "Inactivo":
+            encontrados += 1
+            print(
+                f"- {v['vehiculo']} | Cat: {v['categoria']} | "
+                f"Prioridad: {v['prioridad']} | Estado: {estado_texto} | "
+                f"Horas: {v['horas_ruta']:.1f}h | Total: ${v['total_valor']:,}"
+            )
 
-    print("1 Ver Resumen")
-    print("2 Consultar por Placa")
-    print("3 Listar Vehiculos")
-    print("4 Registrar Paso por Peaje")
-    print("5 Generar graficos")
-    print("6 Salir")
-    opcion = input("Seleccione una opción: ")
-
-    if opcion == "1":
-        ver_resumen()
-    elif opcion == "2":
-        consultar_placa()
-    elif opcion == "3":
-        listar_vehiculos()
-    elif opcion == "4":
-        registrar_paso()
-    elif opcion == "5":
-        graficos()
-    elif opcion == "6":
-        print("Vuelva Pronto!")
-        break
+    if encontrados == 0:
+        print("No hay vehiculos activos pendientes de seguimiento.")
     else:
-        print("La opción no es valida, Intente de nuevo")
+        print(f"Total en seguimiento prioritario: {encontrados} vehiculos.")
+
+
+def ver_resumen():
+    total_vehiculos = len(vehiculos)
+    if total_vehiculos == 0:
+        print("No hay datos cargados.")
+        return
+
+    conteo_estados = {nombre: 0 for nombre in ESTADOS_PERMITIDOS}
+    pasos_peajes = {1: 0, 2: 0, 3: 0}
+    valores_peajes = {1: 0, 2: 0, 3: 0}
+    lista_totales_pasos = []
+    lista_totales_valor = []
+
+    for v in vehiculos:
+        est = nombre_estado(v["estado"])
+        if est in conteo_estados:
+            conteo_estados[est] += 1
+
+        lista_totales_pasos.append(v["total_pasos"])
+        lista_totales_valor.append(v["total_valor"])
+
+        for peaje in (1, 2, 3):
+            pasos_peajes[peaje] += v["pasos"][peaje]
+            valores_peajes[peaje] += v["valores"][peaje]
+
+    print("\n================ RESUMEN OPERATIVO ================")
+    print("Total vehiculos analizados:", total_vehiculos)
+    print("Categorias unicas         :", ", ".join(sorted(categorias_unicas)))
+
+    print("\n--- DISTRIBUCION POR ESTADO ---")
+    for est, cantidad in conteo_estados.items():
+        porcentaje = (cantidad / total_vehiculos) * 100
+        print(f"- {est:<10}: {cantidad:>2} vehiculos ({porcentaje:5.1f}%)")
+
+    print("\n--- RECAUDO Y PASOS POR PEAJE ---")
+    for peaje in (1, 2, 3):
+        print(
+            f"Peaje {peaje} | Pasos: {pasos_peajes[peaje]:>4} | "
+            f"Recaudo: ${valores_peajes[peaje]:>12,}"
+        )
+
+    total_pasos_flota = sum(lista_totales_pasos)
+    total_recaudo_flota = sum(lista_totales_valor)
+
+    media_pasos = statistics.mean(lista_totales_pasos)
+    mediana_pasos = statistics.median(lista_totales_pasos)
+    media_valor = statistics.mean(lista_totales_valor)
+    mediana_valor = statistics.median(lista_totales_valor)
+
+    print("\n--- INDICADORES ESTADISTICOS ---")
+    print(f"Total pasos flota   : {total_pasos_flota}")
+    print(f"Recaudo total flota : ${total_recaudo_flota:,}")
+    print(f"Media pasos/veh.    : {media_pasos:.2f} | Mediana: {mediana_pasos:.2f}")
+    print(f"Media gasto/veh.    : ${media_valor:,.2f} | Mediana: ${mediana_valor:,.2f}")
+
+    peaje_top = max(valores_peajes, key=valores_peajes.get)
+    activos_o_ruta = conteo_estados["Activo"] + conteo_estados["En ruta"]
+    pct_operativo = (activos_o_ruta / total_vehiculos) * 100
+
+    print("\n--- CONCLUSIONES OPERATIVAS ---")
+    print(
+        f"1. El Peaje {peaje_top} concentra el mayor gasto operativo de la flota "
+        f"con ${valores_peajes[peaje_top]:,}."
+    )
+    print(
+        f"2. El {pct_operativo:.1f}% de la flota ({activos_o_ruta} de {total_vehiculos} "
+        f"vehiculos) se encuentra operativa (Activa o En ruta)."
+    )
+
+
+def graficos():
+    if not vehiculos:
+        print("No hay datos para graficar.")
+        return
+
+    conteo_estados = {nombre: 0 for nombre in ESTADOS_PERMITIDOS}
+    valores_peajes = [0, 0, 0]
+
+    for v in vehiculos:
+        est = nombre_estado(v["estado"])
+        if est in conteo_estados:
+            conteo_estados[est] += 1
+        valores_peajes[0] += v["valores"][1]
+        valores_peajes[1] += v["valores"][2]
+        valores_peajes[2] += v["valores"][3]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+
+    ax1.bar(conteo_estados.keys(), conteo_estados.values(), color=["#2ecc71", "#3498db", "#f39c12", "#e74c3c"])
+    ax1.set_title("Vehiculos por Estado")
+    ax1.set_xlabel("Estado")
+    ax1.set_ylabel("Cantidad de vehiculos")
+
+    ax2.bar(["Peaje 1", "Peaje 2", "Peaje 3"], valores_peajes, color=["#1abc9c", "#9b59b6", "#34495e"])
+    ax2.set_title("Recaudo Total por Peaje ($)")
+    ax2.set_xlabel("Peaje")
+    ax2.set_ylabel("Pesos (COP)")
+
+    plt.tight_layout()
+    plt.show()
+
+
+def menu():
+    cargar_datos()
+    while True:
+        print("\n=== SISTEMA DE CONTROL DE PEAJES ===")
+        print("1. Consultar vehiculo por placa")
+        print("2. Registrar nuevo paso por peaje")
+        print("3. Ver vehiculos en seguimiento")
+        print("4. Ver resumen estadistico general")
+        print("5. Ver graficos")
+        print("6. Salir")
+
+        opcion = input("Seleccione una opcion: ").strip()
+
+        if opcion == "1":
+            buscar_vehiculo()
+        elif opcion == "2":
+            registrar_paso()
+        elif opcion == "3":
+            listar_seguimiento()
+        elif opcion == "4":
+            ver_resumen()
+        elif opcion == "5":
+            graficos()
+        elif opcion == "6":
+            print("Saliendo del sistema...")
+            break
+        else:
+            print("Opcion no valida. Intente nuevamente.")
+
+
+if __name__ == "__main__":
+    menu()

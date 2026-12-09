@@ -1,21 +1,21 @@
-﻿vehiculo;peaje_1;peaje_2;peaje_3;estado
-N-0001;30;0;28;2
-N-0002;48;18;28;2
-N-0003;24;27;1;1
-N-0004;3;58;20;2
-N-0005;58;24;18;1
-N-0006;5;53;22;1
-N-0007;53;12;24;2
-N-0008;48;53;26;3
-N-0009;18;41;13;1
-N-0010;59;58;1;2
-N-0011;28;24;14;1
-N-0012;16;2;10;2
-N-0013;22;17;14;4
-N-0014;0;18;12;1
-N-0015;14;60;24;1
-N-0016;12;37;24;1
-N-0017;6;52;23;2
-N-0018;7;32;27;1
-N-0019;50;6;5;1
-N-0020;52;59;11;1
+vehiculo;peaje_1;peaje_2;peaje_3;estado;categoria;prioridad;horas_ruta;requiere_seguimiento
+N-0001;30;0;28;2;Distribucion nacional;Alta;8.5;Si
+N-0002;48;18;28;2;Carga consolidada;Media;6.2;No
+N-0003;24;27;1;1;Carga consolidada;Baja;4.0;No
+N-0004;3;58;20;2;Carga refrigerada;Alta;9.1;Si
+N-0005;58;24;18;1;Distribucion nacional;Media;7.5;No
+N-0006;5;53;22;1;Carga consolidada;Media;5.3;Si
+N-0007;53;12;24;2;Carga consolidada;Alta;8.0;No
+N-0008;48;53;26;3;Carga refrigerada;Alta;10.4;Si
+N-0009;18;41;13;1;Distribucion nacional;Baja;3.8;No
+N-0010;59;58;1;2;Distribucion nacional;Media;6.7;Si
+N-0011;28;24;14;1;Carga consolidada;Baja;5.0;No
+N-0012;16;2;10;2;Carga refrigerada;Alta;7.2;No
+N-0013;22;17;14;4;Carga consolidada;Baja;2.5;Si
+N-0014;0;18;12;1;Carga consolidada;Media;6.1;No
+N-0015;14;60;24;1;Distribucion nacional;Alta;8.8;Si
+N-0016;12;37;24;1;Distribucion nacional;Baja;4.4;No
+N-0017;6;52;23;2;Carga consolidada;Media;7.9;No
+N-0018;7;32;27;1;Carga refrigerada;Alta;6.5;Si
+N-0019;50;6;5;1;Carga consolidada;Baja;3.2;No
+N-0020;52;59;11;1;Distribucion nacional;Alta;9.6;No
